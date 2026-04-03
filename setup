@@ -86,26 +86,32 @@ echo "Installing autopublish script ..."
 mkdir -p "$BIN_DIR"
 cp "$SCRIPT_DIR/scripts/obsidian-autopublish" "$BIN_DIR/obsidian-autopublish"
 # Inject vault path into script
-sed -i '' "s|VAULT=.*|VAULT=\"$VAULT\"|" "$BIN_DIR/obsidian-autopublish"
+sed -i '' "s|__VAULT_PATH__|$VAULT|" "$BIN_DIR/obsidian-autopublish"
 chmod +x "$BIN_DIR/obsidian-autopublish"
 echo "  -> $BIN_DIR/obsidian-autopublish"
 
 # --- Create log dir ---
 mkdir -p "$LOG_DIR"
 
-# --- Install cron job ---
-echo "Installing cron job (every minute) ..."
-CRON_CMD="* * * * * PATH=$BIN_DIR:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin /bin/bash $BIN_DIR/obsidian-autopublish"
-# Remove any existing entry then add fresh
-(crontab -l 2>/dev/null | grep -v obsidian-autopublish; echo "$CRON_CMD") | crontab -
-echo "  -> cron installed"
+# --- Install LaunchAgent ---
+echo "Installing LaunchAgent (runs every 60s) ..."
+LAUNCH_AGENTS="$HOME/Library/LaunchAgents"
+PLIST="$LAUNCH_AGENTS/com.obsidian-autopublish.plist"
+mkdir -p "$LAUNCH_AGENTS"
+cp "$SCRIPT_DIR/launchagent/com.obsidian-autopublish.plist" "$PLIST"
+sed -i '' "s|__BIN_DIR__|$BIN_DIR|g" "$PLIST"
+sed -i '' "s|__LOG_DIR__|$LOG_DIR|g" "$PLIST"
+sed -i '' "s|__HOME__|$HOME|g" "$PLIST"
+launchctl unload "$PLIST" 2>/dev/null
+launchctl load "$PLIST"
+echo "  -> $PLIST"
 
 echo ""
 echo "=== Setup Complete ==="
 echo ""
-echo "Publishes vault changes to Obsidian Publish every minute."
+echo "Publishes vault changes to Obsidian Publish every ~60s."
 echo "Log: $LOG_DIR/obsidian-autopublish.log"
 echo ""
 echo "To publish immediately:  $BIN_DIR/obsidian-autopublish"
 echo "To check logs:           tail -f $LOG_DIR/obsidian-autopublish.log"
-echo "To remove:               crontab -l | grep -v obsidian-autopublish | crontab -"
+echo "To remove:               launchctl unload $PLIST && rm $PLIST"

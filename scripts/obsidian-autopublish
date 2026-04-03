@@ -1,12 +1,29 @@
 #!/bin/bash
-# One-shot: publish vault changes. Run by launchd on an interval.
+# One-shot: publish vault changes. Run by cron or launchd on an interval.
 # ob publish is idempotent — it only uploads files that have changed.
 
-VAULT="/Users/nachoreilly/Documents/obsidian/nacho"
-OB="/Users/nachoreilly/.local/bin/ob"
-LOG="/Users/nachoreilly/.local/log/obsidian-autopublish.log"
+VAULT="__VAULT_PATH__"
+OB="$HOME/.local/bin/ob"
+LOG="$HOME/.local/log/obsidian-autopublish.log"
 
 mkdir -p "$(dirname "$LOG")"
 
+# Skip if ob isn't installed
+if [ ! -x "$OB" ]; then
+    echo "$(date '+%Y-%m-%d %H:%M:%S') ERROR: ob not found at $OB" >> "$LOG"
+    exit 1
+fi
+
+# Skip if vault doesn't exist
+if [ ! -d "$VAULT" ]; then
+    echo "$(date '+%Y-%m-%d %H:%M:%S') ERROR: vault not found at $VAULT" >> "$LOG"
+    exit 1
+fi
+
 OUTPUT=$("$OB" publish --path "$VAULT" --yes --all 2>&1)
-echo "$(date '+%Y-%m-%d %H:%M:%S') $OUTPUT" >> "$LOG"
+RC=$?
+
+# Only log if there was output or an error — keeps log clean
+if [ $RC -ne 0 ] || echo "$OUTPUT" | grep -qiE 'upload|publish|error|fail'; then
+    echo "$(date '+%Y-%m-%d %H:%M:%S') $OUTPUT" >> "$LOG"
+fi

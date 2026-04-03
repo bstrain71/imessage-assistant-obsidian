@@ -7,22 +7,22 @@
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>INSTALL_DIR/scripts/obsidian-autopublish</string>
+        <string>__BIN_DIR__/obsidian-autopublish</string>
     </array>
     <key>StartInterval</key>
-    <integer>30</integer>
+    <integer>60</integer>
     <key>RunAtLoad</key>
     <true/>
     <key>StandardOutPath</key>
-    <string>LOG_DIR/obsidian-autopublish.log</string>
+    <string>__LOG_DIR__/obsidian-autopublish.log</string>
     <key>StandardErrorPath</key>
-    <string>LOG_DIR/obsidian-autopublish.err.log</string>
+    <string>__LOG_DIR__/obsidian-autopublish.err.log</string>
     <key>EnvironmentVariables</key>
     <dict>
         <key>HOME</key>
-        <string>HOME_DIR</string>
+        <string>__HOME__</string>
         <key>PATH</key>
-        <string>HOME_DIR/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+        <string>__BIN_DIR__:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
     </dict>
 </dict>
 </plist>
