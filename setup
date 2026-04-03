@@ -1,0 +1,111 @@
+#!/bin/bash
+# Sets up obsidian-autopublish on a new machine.
+# Installs the publish script, wires up a cron job, and logs in to obsidian-headless.
+#
+# Usage:
+#   ./setup --vault ~/Documents/obsidian/my-vault
+#
+# Prerequisites:
+#   - Node.js 22+
+#   - An Obsidian account with Publish enabled
+#   - Vault already linked to a Publish site (or run: ob publish-setup --site <slug>)
+
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+BIN_DIR="$HOME/.local/bin"
+LOG_DIR="$HOME/.local/log"
+VAULT=""
+
+# Parse args
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --vault)
+            VAULT="$2"
+            shift 2
+            ;;
+        *)
+            echo "Unknown argument: $1"
+            echo "Usage: ./setup --vault <vault-path>"
+            exit 1
+            ;;
+    esac
+done
+
+if [ -z "$VAULT" ]; then
+    echo "ERROR: --vault is required"
+    echo "Usage: ./setup --vault <vault-path>"
+    exit 1
+fi
+
+# Expand tilde
+VAULT="${VAULT/#\~/$HOME}"
+
+if [ ! -d "$VAULT" ]; then
+    echo "ERROR: Vault directory not found: $VAULT"
+    exit 1
+fi
+
+echo "=== Obsidian Autopublish Setup ==="
+echo "Vault: $VAULT"
+echo ""
+
+# --- Install obsidian-headless ---
+if ! command -v ob &>/dev/null && [ ! -x "$BIN_DIR/ob" ]; then
+    echo "Installing obsidian-headless ..."
+    npm install -g obsidian-headless --prefix "$HOME/.local"
+    echo "  -> installed to $BIN_DIR/ob"
+else
+    echo "obsidian-headless already installed"
+fi
+
+OB="$BIN_DIR/ob"
+
+# --- Login ---
+if ! "$OB" publish-list-sites &>/dev/null 2>&1; then
+    echo ""
+    echo "Logging in to Obsidian ..."
+    "$OB" login
+else
+    echo "Already logged in to Obsidian"
+fi
+
+# --- Check vault is linked to a publish site ---
+if [ ! -f "$VAULT/.obsidian/publish.json" ]; then
+    echo ""
+    echo "Vault is not linked to a Publish site."
+    echo "Run: ob publish-setup --site <your-site-slug> from within the vault directory"
+    echo "Then re-run this setup."
+    exit 1
+fi
+
+echo "Vault linked to Publish site ✓"
+
+# --- Install autopublish script ---
+echo "Installing autopublish script ..."
+mkdir -p "$BIN_DIR"
+cp "$SCRIPT_DIR/scripts/obsidian-autopublish" "$BIN_DIR/obsidian-autopublish"
+# Inject vault path into script
+sed -i '' "s|VAULT=.*|VAULT=\"$VAULT\"|" "$BIN_DIR/obsidian-autopublish"
+chmod +x "$BIN_DIR/obsidian-autopublish"
+echo "  -> $BIN_DIR/obsidian-autopublish"
+
+# --- Create log dir ---
+mkdir -p "$LOG_DIR"
+
+# --- Install cron job ---
+echo "Installing cron job (every minute) ..."
+CRON_CMD="* * * * * PATH=$BIN_DIR:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin /bin/bash $BIN_DIR/obsidian-autopublish"
+# Remove any existing entry then add fresh
+(crontab -l 2>/dev/null | grep -v obsidian-autopublish; echo "$CRON_CMD") | crontab -
+echo "  -> cron installed"
+
+echo ""
+echo "=== Setup Complete ==="
+echo ""
+echo "Publishes vault changes to Obsidian Publish every minute."
+echo "Log: $LOG_DIR/obsidian-autopublish.log"
+echo ""
+echo "To publish immediately:  $BIN_DIR/obsidian-autopublish"
+echo "To check logs:           tail -f $LOG_DIR/obsidian-autopublish.log"
+echo "To remove:               crontab -l | grep -v obsidian-autopublish | crontab -"

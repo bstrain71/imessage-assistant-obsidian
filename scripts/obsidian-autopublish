@@ -1,0 +1,12 @@
+#!/bin/bash
+# One-shot: publish vault changes. Run by launchd on an interval.
+# ob publish is idempotent — it only uploads files that have changed.
+
+VAULT="/Users/nachoreilly/Documents/obsidian/nacho"
+OB="/Users/nachoreilly/.local/bin/ob"
+LOG="/Users/nachoreilly/.local/log/obsidian-autopublish.log"
+
+mkdir -p "$(dirname "$LOG")"
+
+OUTPUT=$("$OB" publish --path "$VAULT" --yes --all 2>&1)
+echo "$(date '+%Y-%m-%d %H:%M:%S') $OUTPUT" >> "$LOG"
